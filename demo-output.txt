@@ -1,0 +1,125 @@
+﻿
+======================================================================
+1. Strong write on node2 (forwarded to the leader node3, 2PC to all)
+======================================================================
+HTTP 200
+{
+  "status": "ok",
+  "mode": "strong",
+  "leader": 3,
+  "version": [
+    6,
+    3
+  ],
+  "committed_on": [
+    1,
+    2,
+    3
+  ],
+  "policy": "all",
+  "forwarded_by": 2
+}
+Copies right after success: {1: 'Ahmed', 2: 'Ahmed', 3: 'Ahmed'}
+
+======================================================================
+2. Eventual write with a slow link from node1 (3 s replication delay)
+======================================================================
+HTTP 200
+{
+  "status": "ok",
+  "mode": "eventual",
+  "accepted_by": 1,
+  "version": [
+    7,
+    1
+  ],
+  "replication": "in progress (asynchronous)"
+}
+Immediately:    {1: 'Sara', 2: 'Sara', 3: 'Sara'}  <- temporarily different
+After 4 s:      {1: 'Sara', 2: 'Sara', 3: 'Sara'}  <- converged
+
+======================================================================
+3. Crash the leader node3: heartbeats notice, Bully election picks node2
+======================================================================
+node  role      leader  state       digest            ops   outbox        peers
+node1 follower  node2   ACTIVE      266aac747ddfd87b  7     {}            node2:ACTIVE node3:FAILED
+node2 leader    node2   ACTIVE      266aac747ddfd87b  7     {}            node1:ACTIVE node3:FAILED
+node3 -         -       DOWN        -                 -     -             
+
+======================================================================
+4. Strong write while node3 is down (policy=all) -> must be REJECTED
+======================================================================
+HTTP 503
+{
+  "detail": {
+    "error": "write rejected: not enough replicas available",
+    "required_acks": 3,
+    "available": 2,
+    "peer_status": {
+      "1": "ACTIVE",
+      "3": "FAILED"
+    }
+  }
+}
+
+======================================================================
+5. Eventual write while node3 is down -> ACCEPTED, queued for node3
+======================================================================
+HTTP 200
+{
+  "status": "ok",
+  "mode": "eventual",
+  "accepted_by": 1,
+  "version": [
+    8,
+    1
+  ],
+  "replication": "in progress (asynchronous)"
+}
+Copies: {1: 'Zainab', 2: 'Zainab', 3: '<503>'}
+
+======================================================================
+6. node3 comes back: recovery pulls what it missed, then it bullies back to leader
+======================================================================
+HTTP 200
+{
+  "node": 3,
+  "recovery": {
+    "reason": "admin/recover",
+    "time": 1797280749.7129679,
+    "progress_before": {
+      "1": 4,
+      "2": 1,
+      "3": 2
+    },
+    "progress_after": {
+      "1": 5,
+      "2": 1,
+      "3": 2
+    },
+    "ops_pulled_from": {
+      "1": 1,
+      "2": 0
+    },
+    "duration_ms": 39.9
+  }
+}
+node  role      leader  state       digest            ops   outbox        peers
+node1 follower  node3   ACTIVE      abeffadd3bfaef00  8     {}            node2:ACTIVE node3:ACTIVE
+node2 follower  node3   ACTIVE      abeffadd3bfaef00  8     {}            node1:ACTIVE node3:ACTIVE
+node3 leader    node3   ACTIVE      abeffadd3bfaef00  8     {}            node1:ACTIVE node2:ACTIVE
+Copies: {1: 'Zainab', 2: 'Zainab', 3: 'Zainab'}
+
+======================================================================
+7. Concurrent eventual writes to the same key on two nodes
+======================================================================
+Immediately: {1: 'DS-from-node1', 2: 'DS-from-node2', 3: 'DS-from-node2'}
+Later:       {1: 'DS-from-node2', 2: 'DS-from-node2', 3: 'DS-from-node2'}  <- same winner everywhere (Lamport LWW)
+
+======================================================================
+8. Final state: identical digests mean identical replicas
+======================================================================
+node  role      leader  state       digest            ops   outbox        peers
+node1 follower  node3   ACTIVE      37c2be7410fbf767  10    {}            node2:ACTIVE node3:ACTIVE
+node2 follower  node3   ACTIVE      37c2be7410fbf767  10    {}            node1:ACTIVE node3:ACTIVE
+node3 leader    node3   ACTIVE      37c2be7410fbf767  10    {}            node1:ACTIVE node2:ACTIVE
