@@ -150,6 +150,10 @@ def demo(c: KVClient) -> None:
 
 # --------------------------------------------------------------------- CLI
 def main() -> None:
+    if len(sys.argv) == 1:  # no command (e.g. VS Code's Run button): open the dashboard
+        import dashboard
+        return dashboard.main()
+
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
