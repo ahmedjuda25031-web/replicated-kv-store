@@ -1,0 +1,44 @@
+# Optional: the 3 nodes as containers.   docker compose up --build
+# Each node listens on 8001 inside its container and has its own volume.
+# On the host they are ports 8001, 8002 and 8003, as with kvstore.cluster.
+x-node: &node
+  build: .
+  image: replicated-kv-store
+  restart: unless-stopped
+
+x-env: &env
+  DEFAULT_MODE: ${DEFAULT_MODE:-strong}
+  STRONG_WRITE_POLICY: ${STRONG_WRITE_POLICY:-all}
+
+services:
+  node1:
+    <<: *node
+    environment:
+      <<: *env
+      NODE_ID: "1"
+      PEERS: 2=http://node2:8001,3=http://node3:8001
+    ports: ["127.0.0.1:8001:8001"]
+    volumes: ["node1-data:/data"]
+
+  node2:
+    <<: *node
+    environment:
+      <<: *env
+      NODE_ID: "2"
+      PEERS: 1=http://node1:8001,3=http://node3:8001
+    ports: ["127.0.0.1:8002:8001"]
+    volumes: ["node2-data:/data"]
+
+  node3:
+    <<: *node
+    environment:
+      <<: *env
+      NODE_ID: "3"
+      PEERS: 1=http://node1:8001,2=http://node2:8001
+    ports: ["127.0.0.1:8003:8001"]
+    volumes: ["node3-data:/data"]
+
+volumes:
+  node1-data:
+  node2-data:
+  node3-data:

@@ -34,16 +34,35 @@ Then, in a second terminal, open the **dashboard** (a desktop window):
 python client/dashboard.py
 ```
 
+## Run with Docker (optional)
+
+`Dockerfile` and `docker-compose.yml` run the same 3 nodes as containers,
+each with its own volume (its own SQLite file) on ports 8001-8003:
+
+```powershell
+docker compose up --build -d       # start node1, node2, node3
+python client/client.py status     # the client and dashboard work unchanged
+docker compose stop node3          # a real crash of the leader: node2 takes over
+docker compose start node3         # node3 recovers and is leader again
+docker compose down -v             # stop and delete the data
+```
+
+Set `DEFAULT_MODE=eventual` or `STRONG_WRITE_POLICY=quorum` in the
+environment before `docker compose up` to change the defaults.
+
+Docker is only an extra way to run the project. The course instructions
+ask for plain Python, so `python -m kvstore.cluster` stays the main way,
+and nothing needs Docker.
+
 ## Python only
 
-The instructions allow plain Python only: no Docker, no other languages, no
-non-Python tooling. Everything here is Python:
+Everything the project needs is Python:
 
 * **Nodes**: FastAPI + uvicorn (Python packages), SQLite through the standard
   `sqlite3` module.
 * **Node-to-node and client traffic**: httpx (a Python package).
 * **Cluster launcher**: `kvstore/cluster.py` starts the 3 nodes as Python
-  processes, so no Docker or docker-compose is needed.
+  processes, so Docker is not needed (it is optional, see above).
 * **Dashboard**: `client/dashboard.py`, built with Tkinter from the standard
   library. No HTML, JavaScript or browser.
 * **Tests**: pytest.
@@ -297,6 +316,6 @@ You can also kill a node's process. The test suite does both.
 6. **Outbox دائم** بدل إعادة المحاولة في الذاكرة، فلا يضيع تحديث حتى لو أُعيد تشغيل العقدة المرسِلة.
 7. **سياسة `all` أو `quorum`** لتوضيح الفرق بين انتظار الجميع وانتظار الأغلبية.
 8. **أدوات حقن الأعطال** (`crash`, `recover`, `delay`) لعرض كل حالة أمام الدكتور بأمر واحد، إضافة إلى الإيقاف الحقيقي بإغلاق عملية Python للعقدة.
-9. **بدون Docker وبدون أي لغة غير Python** حسب تعليمات المشروع: العقد الثلاث تُشغَّل كعمليات Python عبر `kvstore/cluster.py`.
+9. **يعمل بـ Python فقط** حسب تعليمات المشروع: العقد الثلاث تُشغَّل كعمليات Python عبر `kvstore/cluster.py`. يوجد أيضاً `Dockerfile` و`docker-compose.yml` كطريقة إضافية اختيارية (`docker compose up --build`)، ولا يحتاجها المشروع.
 10. **Dashboard بلغة Python (Tkinter)** تُفتح بالأمر `python client/dashboard.py`، فيها مفتاح تبديل Strong/Eventual لكل العقد، وحالة العقد مباشرة، وأزرار تعطيل واستعادة العقد، واختبار **Live read** يعرض الفرق بين النمطين في قراءة حية (مطلوب في Lab 4 وLab 9).
 11. **انتخاب القائد بخوارزمية Bully**: العقدة الحية صاحبة أكبر رقم تصبح القائد (عادةً node3). إذا تعطل القائد تفوز node2 خلال ثانية تقريباً، وعندما تعود node3 تستعيد القيادة. الملف: `kvstore/election.py`.

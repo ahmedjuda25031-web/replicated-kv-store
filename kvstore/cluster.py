@@ -1,4 +1,4 @@
-"""Start a local 3-node cluster without Docker.
+"""Start a local 3-node cluster with plain Python (Docker is optional).
 
     python -m kvstore.cluster                 # nodes on ports 8001-8003
     python -m kvstore.cluster --fresh         # wipe data/ first
