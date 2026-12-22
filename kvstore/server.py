@@ -18,6 +18,14 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+if __name__ == "__main__" and not __package__:
+    # Run directly (python kvstore/server.py or the editor's Run button):
+    # make the relative imports below resolve against the kvstore package.
+    import os
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    __package__ = "kvstore"
+
 from .config import Config
 from .consistency import FORWARDED_HEADER, ConsistencyError, ConsistencyManager
 from .election import BullyElection
@@ -236,3 +244,11 @@ async def set_mode(body: ModeBody):
     """
     config.default_mode = node.consistency.resolve_mode(body.mode)
     return {"node": node.id, "default_mode": config.default_mode}
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    # Pass the app object itself: "kvstore.server:app" would import this
+    # file a second time and build a second Node.
+    uvicorn.run(app, host="127.0.0.1", port=config.port)
